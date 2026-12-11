@@ -25,7 +25,7 @@ jobs:
         run: sudo apt-get install -y imagemagick
 
       - name: Allow ImageMagick PDF conversion
-        run: sudo sed -i 's/policy domain="coder" rights="none" pattern="PDF"/policy domain="coder" rights="read | write" pattern="PDF"'/ /etc/ImageMagick-6/policy.xml
+        run: sudo sed -i 's/policy domain="coder" rights="none" pattern="PDF"/policy domain="coder" rights="read | write" pattern="PDF"'/ /etc/ImageMagick-*/policy.xml
 
       - run: npm clean-install .
       - run: npm run test
