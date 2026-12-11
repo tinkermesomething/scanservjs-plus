@@ -1,5 +1,4 @@
 const fs = require('fs');
-const mv = require('mv');
 const path = require('path');
 
 /**
@@ -52,7 +51,7 @@ function assertFilenameIsSafe(filename) {
   }
 }
 
-module.exports = class FileInfo {
+class FileInfo {
   /**
    * @param {string} fullpath
    * @param {string} [filename]
@@ -116,7 +115,7 @@ module.exports = class FileInfo {
     try {
       fs.unlinkSync(this.fullname);
       this.deleted = true;
-    } catch (e) {
+    } catch {
       this.deleted = false;
     }
 
@@ -156,14 +155,17 @@ module.exports = class FileInfo {
    * @returns {Promise.<FileInfo>}
    */
   async move(destination) {
-    return await new Promise((resolve, reject) => {
-      mv(this.fullname, destination, (err) => {
-        if (err) {
-          reject(err);
-        }
-        resolve(FileInfo.create(destination));
-      });
-    });
+    try {
+      await fs.promises.rename(this.fullname, destination);
+    } catch (error) {
+      // rename cannot cross filesystems, e.g. temp to a mounted output directory
+      if (error.code !== 'EXDEV') {
+        throw error;
+      }
+      await fs.promises.copyFile(this.fullname, destination);
+      await fs.promises.unlink(this.fullname);
+    }
+    return FileInfo.create(destination);
   }
 
   /**
@@ -227,3 +229,5 @@ module.exports = class FileInfo {
     });
   }
 };
+
+module.exports = FileInfo;

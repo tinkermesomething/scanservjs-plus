@@ -52,7 +52,7 @@
           </template>
           <template #action>
             <div style="max-width: 10rem;">
-              <v-switch v-model="settings.showFilesAfterScan" />
+              <v-switch v-model="settings.openFilesAfterScan" />
             </div>
           </template>
         </settings-item>

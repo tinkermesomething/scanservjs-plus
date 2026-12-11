@@ -11,7 +11,7 @@ export default class Settings {
       version: Constants.Version,
       theme: 'system',
       appColor: 'accent-4',
-      showFilesAfterScan: true,
+      openFilesAfterScan: false,
       thumbnails: {
         show: true,
         size: 64

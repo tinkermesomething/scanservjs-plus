@@ -56,7 +56,7 @@ module.exports = new class System {
 
     try {
       info.os.version = os.version();
-    } catch (e) {
+    } catch {
       info.os.version = 'Unavailable';
     }
 

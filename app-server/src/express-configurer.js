@@ -1,14 +1,13 @@
 const crypto = require('crypto');
 const express = require('express');
-const cors = require('cors');
 const basicAuth = require('express-basic-auth');
 const session = require('express-session');
 const fs = require('fs');
 const path = require('path');
 const rootLog = require('loglevel');
 const prefix = require('loglevel-plugin-prefix');
-const swaggerJsdoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
+const yaml = require('yaml');
 const FileInfo = require('./classes/file-info');
 const application = require('./application');
 const config = application.config();
@@ -72,6 +71,17 @@ function resolveDir(req) {
 }
 
 /**
+ * True for an anonymous visitor when OIDC is on. Guests may scan (ephemeral
+ * download) but must not see or change the shared preview image, because it
+ * shows the last document anyone scanned.
+ * @param {import('express').Request} req
+ * @returns {boolean}
+ */
+function isGuest(req) {
+  return config.oidc.enabled && !req.user;
+}
+
+/**
  * Definition of all endpoints
  */
 const EndpointSpecs = [
@@ -117,8 +127,12 @@ const EndpointSpecs = [
     method: 'get',
     path: /\/api\/v1\/files\/([^/]+)\/thumbnail/,
     callback: async (req, res) => {
+      const dir = resolveDir(req);
+      if (!dir) {
+        return res.status(403).json({ message: 'No output directory assigned' });
+      }
       const name = req.params[0];
-      const buffer = await api.readThumbnail(name);
+      const buffer = await api.readThumbnail(name, dir);
       res.type('jpg');
       res.send(buffer);
     }
@@ -169,7 +183,7 @@ const EndpointSpecs = [
     method: 'get',
     path: '/api/v1/preview',
     callback: async (req, res) => {
-      const buffer = await api.readPreview(req.query.filter);
+      const buffer = await api.readPreview(req.query.filter, { blank: isGuest(req) });
       res.send({
         content: buffer.toString('base64')
       });
@@ -178,12 +192,22 @@ const EndpointSpecs = [
   {
     method: 'delete',
     path: '/api/v1/preview',
-    callback: async (req, res) => res.send(api.deletePreview())
+    callback: async (req, res) => {
+      if (isGuest(req)) {
+        return res.status(403).json({ message: 'Not authenticated' });
+      }
+      res.send(api.deletePreview());
+    }
   },
   {
     method: 'post',
     path: '/api/v1/preview',
-    callback: async (req, res) => res.send(await api.createPreview(req.body))
+    callback: async (req, res) => {
+      if (isGuest(req)) {
+        return res.status(403).json({ message: 'Not authenticated' });
+      }
+      res.send(await api.createPreview(req.body));
+    }
   },
   {
     method: 'get',
@@ -199,7 +223,6 @@ module.exports = class ExpressConfigurer {
    */
   constructor(app) {
     this.app = app;
-    this.app.use(cors());
 
     try {
       fs.mkdirSync(config.outputDirectory, { recursive: true });
@@ -232,7 +255,9 @@ module.exports = class ExpressConfigurer {
       resave: false,
       saveUninitialized: false,
       cookie: {
-        secure: config.session.secure,
+        // Without OIDC there is no login to protect, and a secure cookie would
+        // break multi-page scans over plain HTTP
+        secure: config.oidc.enabled && config.session.secure,
         sameSite: 'lax',
         maxAge: config.session.maxAge,
         httpOnly: true,
@@ -400,20 +425,15 @@ module.exports = class ExpressConfigurer {
    * @returns {ExpressConfigurer}
    */
   swagger() {
-    const swaggerSpec = swaggerJsdoc({
-      failOnErrors: true,
-      swaggerDefinition: {
-        openapi: '3.0.0',
-        info: {
-          title: config.applicationName,
-          description: config.applicationDescription,
-          version: config.version,
-        },
+    const swaggerSpec = {
+      openapi: '3.0.0',
+      info: {
+        title: config.applicationName,
+        description: config.applicationDescription,
+        version: config.version,
       },
-      apis: [
-        path.join(__dirname, 'swagger.yml')
-      ],
-    });
+      ...yaml.parse(fs.readFileSync(path.join(__dirname, 'swagger.yml'), 'utf8')),
+    };
 
     const swaggerUiOptions = {
       swaggerOptions: {
@@ -475,14 +495,20 @@ module.exports = class ExpressConfigurer {
     this.app.post('/api/v1/scan', async (req, res) => {
       log.info(formatForLog(req));
       const sessionId = req.session.id;
-      const isFirstPass = req.body.index === 1;
+      // Persist the session so a guest keeps the same id between batch pages
+      req.session.scanner = true;
 
-      if (isFirstPass) {
-        try {
-          scanLock.acquire(sessionId);
-        } catch (e) {
-          return sendError(res, 409, e);
-        }
+      // Later passes work on pages already scanned, so only the session which
+      // started the batch may continue it
+      const isFirstPass = (req.body.index || 1) === 1;
+      if (!isFirstPass && !scanLock.owns(sessionId)) {
+        return sendError(res, 409, 'No batch scan in progress. Start the scan again.');
+      }
+
+      try {
+        scanLock.acquire(sessionId);
+      } catch (e) {
+        return sendError(res, 409, e);
       }
 
       // Determine whether this scan goes to a persistent directory or is ephemeral

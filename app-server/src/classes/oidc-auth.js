@@ -24,6 +24,10 @@ class OidcAuth {
       throw new Error('OIDC_REDIRECT_URI is required when OIDC_ENABLED=true');
     }
 
+    if (this.config.session.secret === 'changeme-set-SESSION_SECRET') {
+      throw new Error('SESSION_SECRET is required when OIDC_ENABLED=true');
+    }
+
     log.info(`Discovering OIDC issuer: ${this.config.oidc.issuer}`);
     const issuer = await Issuer.discover(this.config.oidc.issuer);
     log.info(`OIDC issuer discovered: ${issuer.metadata.issuer}`);
@@ -70,8 +74,11 @@ class OidcAuth {
       req.session.oidcNonce = nonce;
       req.session.oidcCodeVerifier = codeVerifier;
       // Only accept same-origin paths — reject absolute URLs (open redirect)
-      const returnTo = req.query.returnTo || '/';
-      req.session.returnTo = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/';
+      // Browsers treat "\" as "/" and strip tabs/newlines, so reject those too
+      const returnTo = req.query.returnTo;
+      req.session.returnTo = typeof returnTo === 'string' && /^\/(?!\/)[^\\\s]*$/.test(returnTo)
+        ? returnTo
+        : '/';
 
       const url = this.client.authorizationUrl({
         scope: this.config.oidc.scope,
@@ -145,21 +152,23 @@ class OidcAuth {
         lastLogin: new Date().toISOString(),
       });
 
-      // Clean OIDC flow state from session then store the user
-      delete req.session.oidcState;
-      delete req.session.oidcNonce;
-      delete req.session.oidcCodeVerifier;
-      req.session.user = user;
-
       const returnTo = req.session.returnTo || '/';
-      delete req.session.returnTo;
 
-      log.info(`User logged in: ${user.email || user.id}`);
-      req.session.save((err) => {
-        if (err) {
-          log.warn('Session save failed after OIDC callback:', err.message);
+      // New session id on login prevents session fixation. This also drops the
+      // one-time OIDC flow state.
+      req.session.regenerate((regenerateError) => {
+        if (regenerateError) {
+          log.error('Session regenerate failed:', regenerateError.message);
+          return res.redirect('/?error=auth_failed');
         }
-        res.redirect(returnTo);
+        req.session.user = user;
+        log.info(`User logged in: ${user.email || user.id}`);
+        req.session.save((err) => {
+          if (err) {
+            log.warn('Session save failed after OIDC callback:', err.message);
+          }
+          res.redirect(returnTo);
+        });
       });
     };
   }

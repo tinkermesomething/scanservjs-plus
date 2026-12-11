@@ -1,4 +1,3 @@
-/* eslint-env mocha */
 const assert = require('assert');
 const CmdBuilder = require('../src/classes/command-builder');
 const Process = require('../src/classes/process');

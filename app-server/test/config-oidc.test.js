@@ -1,4 +1,3 @@
-/* eslint-env mocha */
 const assert = require('assert');
 const Config = require('../src/classes/config');
 const UserOptions = require('../src/classes/user-options');

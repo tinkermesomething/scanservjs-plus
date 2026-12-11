@@ -1,6 +1,6 @@
 {
   "name": "scanservjs",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "scanservjs is a simple web-based UI for SANE which allows you to share a scanner on a network without the need for drivers or complicated installation.",
   "scripts": {
     "build:version": "npm --allow-same-version --no-git-tag-version version $npm_package_version --workspaces",
@@ -19,8 +19,8 @@
     "util:missing-translations": "npm run missing-translations --workspace=app-ui"
   },
   "devDependencies": {
-    "concurrently": "8.2.1",
-    "fs-extra": "11.1.1"
+    "concurrently": "10.1.0",
+    "fs-extra": "11.4.1"
   },
   "repository": {
     "type": "git",
@@ -31,5 +31,11 @@
   "workspaces": [
     "app-server",
     "app-ui"
-  ]
+  ],
+  "overrides": {
+    "mocha": {
+      "glob": "^15.0.3",
+      "minimatch": "^11.0.12"
+    }
+  }
 }

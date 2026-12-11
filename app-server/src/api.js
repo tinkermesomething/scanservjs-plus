@@ -92,14 +92,15 @@ module.exports = new class Api {
 
   /**
    * @param {string[]} filters
+   * @param {{ blank?: boolean }} [options] blank returns the placeholder image
    * @returns {Promise.<Buffer>}
    */
-  async readPreview(filters) {
+  async readPreview(filters, options = {}) {
     log.trace('readPreview()', filters);
     // The UI relies on this image being the correct aspect ratio. If there is a
     // preview image then just use it.
     const source = FileInfo.create(`${config.previewDirectory}/preview.tif`);
-    if (source.exists()) {
+    if (!options.blank && source.exists()) {
       const buffer = source.toBuffer();
       const cmds = [...config.previewPipeline.commands];
       if (filters && filters.length) {
@@ -121,17 +122,22 @@ module.exports = new class Api {
       const width = 868;
       const height = Math.round(width * heightByWidth);
       return await Process.spawn(`convert - -resize ${width}x${height}! jpg:-`, buffer);
-    } catch (e) {
+    } catch {
       return Promise.resolve(buffer);
     }
   }
 
   /**
    * @param {string} name
+   * @param {string} [directory]
    * @returns {Promise.<Buffer>}
    */
-  async readThumbnail(name) {
-    const source = FileInfo.unsafe(config.outputDirectory, name);
+  async readThumbnail(name, directory) {
+    const source = FileInfo.unsafe(directory || config.outputDirectory, name);
+    // The thumbnail cache is shared, so only serve it to someone who has the file
+    if (!source.exists()) {
+      throw new Error(`File '${name}' does not exist`);
+    }
     if (source.extension !== '.zip') {
       const thumbnail = FileInfo.unsafe(config.thumbnailDirectory, name);
       if (thumbnail.exists()) {

@@ -25,6 +25,10 @@ class ScanLock {
     }, timeoutMs);
   }
 
+  owns(sessionId) {
+    return this._sessionId === sessionId;
+  }
+
   release(sessionId) {
     if (this._sessionId === sessionId) {
       clearTimeout(this._timer);

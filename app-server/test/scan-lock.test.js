@@ -1,4 +1,3 @@
-/* eslint-env mocha */
 const assert = require('assert');
 const lock = require('../src/classes/scan-lock');
 
@@ -33,6 +32,13 @@ describe('ScanLock', () => {
         return true;
       }
     );
+  });
+
+  it('owns only for the holding session', () => {
+    assert.strictEqual(lock.owns('session-a'), false);
+    lock.acquire('session-a');
+    assert.strictEqual(lock.owns('session-a'), true);
+    assert.strictEqual(lock.owns('session-b'), false);
   });
 
   it('releases correctly', () => {

@@ -52,6 +52,11 @@ module.exports = class Request {
       index: data.index || 1
     });
 
+    // index ends up in scan file paths, so it must never be a string
+    if (!Number.isInteger(this.index)) {
+      throw new Error('Invalid index');
+    }
+
     assertContains(device.settings['filters'].options, this.filters, 'Invalid filters');
     assertContains(device.settings['pipeline'].options, this.pipeline, 'Invalid pipeline');
     assertContains(device.settings['batchMode'].options, this.batch, 'Invalid batchMode');

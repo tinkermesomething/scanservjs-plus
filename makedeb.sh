@@ -34,7 +34,8 @@ mkdir -pv $DIR_DOC
 cp -rv dist/* $DIR_LIB
 
 # Install node deps
-npm clean-install --omit=dev --only=prod --loglevel=error --prefix $DIR_LIB
+# Without the exit a failed install still produces a package, with no modules
+npm clean-install --omit=dev --loglevel=error --prefix $DIR_LIB || exit 1
 
 # Get rid of map files
 find $DIR_LIB -name "*.map" -type f -delete

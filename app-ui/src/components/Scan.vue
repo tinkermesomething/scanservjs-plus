@@ -66,8 +66,8 @@
         <div class="d-flex flex-row-reverse flex-wrap">
           <v-btn color="blue" class="ml-1 mb-1" @click="scan(1)">{{ $t('scan.btn-scan') }} <v-icon class="ml-2" :icon="mdiCamera" /></v-btn>
           <v-btn color="teal" class="ml-1 mb-1" @click="quickScan">{{ $t('scan.btn-quick-scan') }} <v-icon class="ml-2" :icon="mdiFlash" /></v-btn>
-          <v-btn v-if="geometry" color="green" class="ml-1 mb-1" @click="createPreview">{{ $t('scan.btn-preview') }} <v-icon class="ml-2" :icon="mdiMagnify" /></v-btn>
-          <v-btn color="amber" class="ml-1 mb-1" @click="deletePreview">{{ $t('scan.btn-clear') }} <v-icon class="ml-2" :icon="mdiDelete" /></v-btn>
+          <v-btn v-if="geometry && canPreview" color="green" class="ml-1 mb-1" @click="createPreview">{{ $t('scan.btn-preview') }} <v-icon class="ml-2" :icon="mdiMagnify" /></v-btn>
+          <v-btn v-if="canPreview" color="amber" class="ml-1 mb-1" @click="deletePreview">{{ $t('scan.btn-clear') }} <v-icon class="ml-2" :icon="mdiDelete" /></v-btn>
         </div>
       </v-col>
 
@@ -206,6 +206,11 @@ export default {
   },
 
   computed: {
+    // Guests cannot see the shared preview, so do not offer the buttons
+    canPreview() {
+      return !auth.loading && !(auth.oidcEnabled && auth.isGuest);
+    },
+
     geometry() {
       return ['-x', '-y', '-l', '-t'].every(s => s in this.device.features);
     },
@@ -607,7 +612,7 @@ export default {
           }
           this.$refs.batchDialog.open(options);
         } else {
-          if (storage.settings.showFilesAfterScan) {
+          if (storage.settings.openFilesAfterScan) {
             this.$router.push('/files');
           } else {
             this.readPreview();
@@ -634,7 +639,7 @@ export default {
           this.readPreview();
           return;
         }
-        if (storage.settings.showFilesAfterScan) {
+        if (storage.settings.openFilesAfterScan) {
           this.$router.push('/files');
         } else {
           this.readPreview();
