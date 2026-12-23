@@ -75,6 +75,9 @@
     "admin": "Admin",
     "login": "Login",
     "logout": "Logout",
+    "guest": "Guest",
+    "guest-description": "Scans download to this device and are not saved",
+    "logged-in": "Logged in",
     "version": "Version"
   },
 

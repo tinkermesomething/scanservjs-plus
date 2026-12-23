@@ -11,7 +11,8 @@
         <v-btn class="transparent" elevation="0" @click="go('/about')"><v-icon class="mr-2" :icon="mdiInformation" />{{ $t('navigation.about') }}</v-btn>
         <v-btn v-if="auth.user && auth.user.isAdmin" class="transparent" elevation="0" @click="go('/admin')"><v-icon class="mr-2" :icon="mdiShieldAccount" />{{ $t('navigation.admin') }}</v-btn>
         <template v-if="auth.oidcEnabled && !auth.loading">
-          <span v-if="auth.user" class="text-caption d-flex align-center mr-2">{{ auth.user.name }}</span>
+          <v-chip v-if="auth.user" class="mr-2" color="success" size="small" :prepend-icon="mdiAccountCheck">{{ auth.user.name }}</v-chip>
+          <v-chip v-else class="mr-2" color="warning" size="small" :prepend-icon="mdiAccountQuestion">{{ $t('navigation.guest') }}</v-chip>
           <v-btn v-if="auth.user" class="transparent" elevation="0" :href="'/auth/logout'"><v-icon class="mr-2" :icon="mdiLogout" />{{ $t('navigation.logout') }}</v-btn>
           <v-btn v-else class="transparent" elevation="0" :href="'/auth/login?returnTo=/'"><v-icon class="mr-2" :icon="mdiLogin" />{{ $t('navigation.login') }}</v-btn>
         </template>
@@ -51,6 +52,16 @@
         </v-list-item>
 
         <template v-if="auth.oidcEnabled && !auth.loading">
+          <v-list-item v-if="auth.user" :title="auth.user.name" :subtitle="$t('navigation.logged-in')">
+            <template #prepend>
+              <v-icon :icon="mdiAccountCheck" color="success" />
+            </template>
+          </v-list-item>
+          <v-list-item v-else :title="$t('navigation.guest')" :subtitle="$t('navigation.guest-description')">
+            <template #prepend>
+              <v-icon :icon="mdiAccountQuestion" color="warning" />
+            </template>
+          </v-list-item>
           <v-list-item v-if="auth.user" :title="$t('navigation.logout')" :href="'/auth/logout'">
             <template #prepend>
               <v-icon :icon="mdiLogout" />
@@ -87,7 +98,7 @@
 <script>
 import Constants from '../classes/constants';
 import auth from '../classes/auth';
-import { mdiCamera, mdiCog, mdiFileDocumentMultiple, mdiInformation, mdiLogin, mdiLogout, mdiShieldAccount, mdiTools } from '@mdi/js';
+import { mdiAccountCheck, mdiAccountQuestion, mdiCamera, mdiCog, mdiFileDocumentMultiple, mdiInformation, mdiLogin, mdiLogout, mdiShieldAccount, mdiTools } from '@mdi/js';
 export default {
   name: 'Navigation',
 
@@ -101,6 +112,8 @@ export default {
   setup() {
     return {
       auth,
+      mdiAccountCheck,
+      mdiAccountQuestion,
       mdiCamera,
       mdiCog,
       mdiFileDocumentMultiple,
