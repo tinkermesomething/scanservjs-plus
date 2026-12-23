@@ -29,6 +29,14 @@ class ScanLock {
     return this._sessionId === sessionId;
   }
 
+  // Login gives the user a new session id. Without this the lock, and any batch
+  // scan in progress, stays with the old id and the user is locked out.
+  transfer(fromSessionId, toSessionId) {
+    if (this._sessionId === fromSessionId) {
+      this._sessionId = toSessionId;
+    }
+  }
+
   release(sessionId) {
     if (this._sessionId === sessionId) {
       clearTimeout(this._timer);

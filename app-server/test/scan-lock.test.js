@@ -41,6 +41,21 @@ describe('ScanLock', () => {
     assert.strictEqual(lock.owns('session-b'), false);
   });
 
+  it('transfer moves the lock to the new session', () => {
+    lock.acquire('guest-session');
+    lock.transfer('guest-session', 'login-session');
+    assert.strictEqual(lock.owns('login-session'), true);
+    assert.doesNotThrow(() => lock.acquire('login-session'));
+    assert.strictEqual(lock.owns('guest-session'), false);
+  });
+
+  it('transfer ignores a lock held by someone else', () => {
+    lock.acquire('other');
+    lock.transfer('guest-session', 'login-session');
+    assert.strictEqual(lock.owns('other'), true);
+    assert.strictEqual(lock.owns('login-session'), false);
+  });
+
   it('releases correctly', () => {
     lock.acquire('session-a');
     lock.release('session-a');

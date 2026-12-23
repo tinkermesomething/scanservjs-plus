@@ -88,3 +88,36 @@ describe('OidcAuth.init (disabled)', () => {
     assert.strictEqual(auth.client, null);
   });
 });
+
+describe('OidcAuth.callbackHandler', () => {
+  const scanLock = require('../src/classes/scan-lock');
+
+  it('keeps a scan lock held before login', async () => {
+    const auth = new OidcAuth(makeConfig({ enabled: true }));
+    auth.initialized = true;
+    auth.client = {
+      callbackParams: () => ({}),
+      callback: async () => ({ claims: () => ({ sub: 'u1' }), id_token: 't' }),
+      userinfo: async () => ({ name: 'Test' }),
+    };
+    const store = { upsert: () => ({}) };
+    const session = {
+      id: 'guest-session',
+      regenerate(cb) {
+        this.id = 'login-session';
+        cb();
+      },
+      save(cb) {
+        cb();
+      },
+    };
+
+    scanLock.acquire('guest-session');
+    await new Promise(resolve => {
+      auth.callbackHandler(store)({ session }, { redirect: resolve });
+    });
+
+    assert.strictEqual(scanLock.owns('login-session'), true);
+    scanLock.release('login-session');
+  });
+});

@@ -1,5 +1,6 @@
 const { Issuer, generators } = require('openid-client');
 const log = require('loglevel').getLogger('OidcAuth');
+const scanLock = require('./scan-lock');
 
 class OidcAuth {
   constructor(config) {
@@ -156,11 +157,13 @@ class OidcAuth {
 
       // New session id on login prevents session fixation. This also drops the
       // one-time OIDC flow state.
+      const previousSessionId = req.session.id;
       req.session.regenerate((regenerateError) => {
         if (regenerateError) {
           log.error('Session regenerate failed:', regenerateError.message);
           return res.redirect('/?error=auth_failed');
         }
+        scanLock.transfer(previousSessionId, req.session.id);
         req.session.user = user;
         log.info(`User logged in: ${user.email || user.id}`);
         req.session.save((err) => {
