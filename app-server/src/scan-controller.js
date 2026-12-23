@@ -194,6 +194,7 @@ class ScanController {
       const response = { index: this.request.index };
       if (this.request.batch === Constants.BATCH_MANUAL) {
         response.image = (await this.imageAsBuffer()).toString('base64');
+        response.pages = (await this.listFiles()).filter(f => f.extension === '.tif').length;
       }
       return response;
     }

@@ -591,6 +591,7 @@ export default {
         if ('index' in response) {
           const options = {
             message: this.$t('scan.message:turn-documents'),
+            onCancel: this.cancelBatch,
             onFinish: () => {
             },
             onNext: () => {
@@ -601,6 +602,10 @@ export default {
           if (response.image) {
             options.message = `${this.$t('scan.message:preview-of-page')} ${response.index}`;
             options.image = response.image;
+            options.index = response.index;
+            options.pages = response.pages;
+            options.paperSizes = this.paperSizes || [];
+            options.onEdit = this.editPage;
             options.onFinish = () => {
               this.request.index = -1;
               this.scan();
@@ -619,6 +624,33 @@ export default {
           }
         }
       });
+    },
+
+    async editPage(edit) {
+      this.mask(1);
+      try {
+        return await Common.fetch('api/v1/scan/page', {
+          method: 'POST',
+          body: JSON.stringify(edit),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json'
+          }
+        });
+      } catch (error) {
+        this.notify({ type: 'e', message: error });
+        throw error;
+      } finally {
+        this.mask(-1);
+      }
+    },
+
+    // Frees the scanner and drops the pages, otherwise the lock stays held
+    // until it times out
+    async cancelBatch() {
+      try {
+        await Common.fetch('api/v1/scan/cancel', { method: 'POST' });
+      } catch { /* the lock times out by itself */ }
     },
 
     quickScan() {

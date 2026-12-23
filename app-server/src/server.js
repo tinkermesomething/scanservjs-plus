@@ -25,6 +25,7 @@ async function start() {
     .basicAuth()
     .swagger()
     .scanEndpoint(scanLock)
+    .pageEndpoints(scanLock)
     .ephemeralEndpoint()
     .endpoints()
     .userEndpoints(oidcAuth, userStore)

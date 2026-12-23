@@ -45,7 +45,16 @@
     "btn-cancel": "Cancel",
     "btn-finish": "Finish",
     "btn-rescan": "Rescan page",
-    "btn-next": "Next"
+    "btn-next": "Next",
+    "btn-apply": "Apply",
+    "btn-cancel-crop": "Back",
+    "rotate-left": "Rotate left",
+    "rotate-right": "Rotate right",
+    "crop": "Crop",
+    "delete-page": "Delete this page",
+    "page-deleted": "Page deleted",
+    "free-crop": "Free selection",
+    "flip": "Turn selection"
   },
 
   "files": {

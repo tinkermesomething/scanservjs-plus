@@ -9,6 +9,7 @@ const prefix = require('loglevel-plugin-prefix');
 const swaggerUi = require('swagger-ui-express');
 const yaml = require('yaml');
 const FileInfo = require('./classes/file-info');
+const PageEditor = require('./classes/page-editor');
 const application = require('./application');
 const config = application.config();
 
@@ -550,6 +551,62 @@ module.exports = class ExpressConfigurer {
         res.send(result);
       } catch (err) {
         scanLock.release(sessionId);
+        sendError(res, 500, err);
+      }
+    });
+    return this;
+  }
+
+  /**
+   * Registers the endpoints used by the batch dialog to edit the page just
+   * scanned, and to abandon the batch. Only the session holding the scan lock
+   * may use them, because the pages belong to that session's scan.
+   * @param {import('./classes/scan-lock')} scanLock
+   * @returns {ExpressConfigurer}
+   */
+  pageEndpoints(scanLock) {
+    const editor = new PageEditor(config, application.scanimageCommand());
+
+    const owner = (req, res, next) => {
+      if (!scanLock.owns(req.session.id)) {
+        return sendError(res, 409, 'No batch scan in progress. Start the scan again.');
+      }
+      // Editing is activity, so keep the lock from timing out underneath the user
+      scanLock.acquire(req.session.id);
+      next();
+    };
+
+    this.app.post('/api/v1/scan/page', owner, async (req, res) => {
+      log.info(formatForLog(req));
+      const { index, action, degrees, area } = req.body;
+      try {
+        if (action === 'rotate') {
+          await editor.rotate(index, degrees);
+        } else if (action === 'crop') {
+          await editor.crop(index, area);
+        } else if (action === 'delete') {
+          editor.delete(index);
+        } else {
+          throw new PageEditor.InvalidEdit('Invalid action');
+        }
+        res.send({
+          image: action === 'delete' ? null : await editor.preview(index),
+          pages: await editor.pageCount()
+        });
+      } catch (err) {
+        sendError(res, err instanceof PageEditor.InvalidEdit ? 400 : 500, err);
+      }
+    });
+
+    this.app.post('/api/v1/scan/cancel', async (req, res) => {
+      log.info(formatForLog(req));
+      try {
+        if (scanLock.owns(req.session.id)) {
+          await editor.discard();
+          scanLock.release(req.session.id);
+        }
+        res.send({});
+      } catch (err) {
         sendError(res, 500, err);
       }
     });

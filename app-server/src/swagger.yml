@@ -257,6 +257,64 @@ paths:
               schema:
                 $ref: '#/definitions/ScanResponse'
 
+  /api/v1/scan/page:
+    post:
+      summary: Edits a page of a manual batch scan
+      description: |
+        Edits one page of the manual batch scan in progress. Only the session
+        which started the batch may call this. `rotate` needs `degrees` (90,
+        180 or 270, clockwise). `crop` needs `area`, with `left`, `top`, `width`
+        and `height` as fractions of the page between 0 and 1. `delete` removes
+        the page. Returns a preview of the edited page and the number of pages.
+      tags:
+        - Scanner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [index, action]
+              properties:
+                index:
+                  type: integer
+                action:
+                  type: string
+                  enum: [rotate, crop, delete]
+                degrees:
+                  type: integer
+                area:
+                  type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  image:
+                    type: string
+                    nullable: true
+                  pages:
+                    type: integer
+        '400':
+          description: Invalid edit
+        '409':
+          description: No batch scan in progress
+
+  /api/v1/scan/cancel:
+    post:
+      summary: Abandons the batch scan in progress
+      description: |
+        Deletes the pages scanned so far and releases the scanner, so another
+        scan can start straight away.
+      tags:
+        - Scanner
+      responses:
+        '200':
+          description: OK
+
   /api/v1/system:
     get:
       summary: Gets host system information
